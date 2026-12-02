@@ -193,6 +193,7 @@ header{background:#fff;color:#111;border-bottom:4px solid #c8102e}header nav but
       <button id="n-set" data-v="set">Settings</button>
     </nav>
     <div class="who"><label for="cashier">Cashier</label><select id="cashier"></select><button class="btn" id="lockBtn" style="min-height:40px;padding:6px 12px;display:none" title="Switch back to a cashier">🔒 Lock</button><button class="btn" id="nightBtn" type="button" title="Night mode" aria-pressed="false">🌙</button><button class="btn" id="alertBtn" title="Alerts" style="min-height:40px;padding:6px 10px;position:relative">🔔<span id="alertN" style="display:none;position:absolute;top:-6px;right:-6px;background:#c8102e;color:#fff;border-radius:10px;font-size:12px;padding:0 6px;font-weight:800"></span></button><span id="syncDot" title="Sync" style="font-size:14px;white-space:nowrap"></span><span class="clock" id="clock"></span></div>
+  <button id="licBar" type="button" style="display:none;flex:1 0 100%;border-radius:10px;background:#c8102e;color:#fff;font-weight:700;padding:8px 16px;text-align:center"></button>
   </header>
 
   <main id="reg" class="view on">
@@ -270,6 +271,7 @@ header{background:#fff;color:#111;border-bottom:4px solid #c8102e}header nav but
 
   <main id="set" class="view"><div class="wrap">
     <h2>Shop settings</h2>
+    <div class="card"><h3>Activation</h3><p id="licInfo"></p><p class="note">Device number: <b id="licDev2" style="color:var(--ink)"></b></p><button class="btn" id="licBtn" type="button">Type an activation code</button></div>
     <div class="card" id="syncCard" style="display:none!important">
       <h3>Branch &amp; sync</h3>
       <p class="note">Choose the branch this till is at. With sync on, every sale, payment, expense and stock-in is sent to the online database, and the owner's laptop can see <b>all branches</b> in Sales. No internet? Sales wait and send later.</p>
@@ -548,6 +550,19 @@ header{background:#fff;color:#111;border-bottom:4px solid #c8102e}header nav but
   </div>
 </div></div>
 
+<div class="modal" id="licM" role="dialog" aria-modal="true" aria-labelledby="licT"><div class="box">
+  <h3 id="licT">Activate this till</h3>
+  <p id="licP"></p>
+  <p class="note" style="margin:0">Device number</p>
+  <p id="licDev" style="font:800 28px 'IBM Plex Mono',monospace;margin:0 0 10px"></p>
+  <p class="note">Send this number to the person who sold you the till. They will send back a code for this device.</p>
+  <div class="row" style="margin-bottom:14px"><a class="btn" id="licAsk" href="#" target="_blank" rel="noopener">Send number on WhatsApp</a><button class="btn" id="licCopy" type="button">Copy number</button></div>
+  <label for="licIn" class="note">Activation code</label>
+  <textarea id="licIn" class="big-in" rows="3" style="font-size:16px" autocomplete="off" spellcheck="false" placeholder="Paste the whole code here"></textarea>
+  <p id="licErr" role="alert" style="color:var(--red);font-weight:700;margin:6px 0"></p>
+  <div class="act" style="padding:0;border:0;background:none"><button class="btn" id="licNo" type="button">Close</button><button class="btn pay sm" id="licGo" type="button">Activate</button></div>
+</div></div>
+
 <div class="modal" id="suM" role="dialog" aria-modal="true" aria-labelledby="suT"><div class="box">
   <h3 id="suT">Set up your butchery</h3>
   <p class="note" style="margin:0 0 10px">These details print on your receipts. You can change them later in Settings.</p>
@@ -752,7 +767,7 @@ function updChange(){if(method=='Split'){updSplit();return}
   $('chg').textContent=method=='Cash'&&v?(c>=0?ksh(c):'Short '+ksh(-c)):'KSh 0';
   $('payDone').disabled=!ok;$('payDone').textContent=method=='M-Pesa'?'M-Pesa received':method=='Credit'?'Add to account':'Complete';
 }
-$('charge').onclick=()=>{
+$('charge').onclick=()=>{if(!licOk())return;
   const T=sums(S.cart,S.disc,S.tax);$('due').textContent=ksh(T.total);$('tend').value='';$('mpCode').value='';$('spMp').value='';$('spCash').value='';$('spCash').dataset.auto='1';$('spCode').value='';$('custName').value='';$('custPh').value='';
   $('mpTill').textContent=S.till?(isPhone()?`Customer sends ${ksh(T.total)} by M-Pesa (Send Money) to ${S.till}.`:`Customer pays ${ksh(T.total)} to till / paybill ${S.till}.`):`Customer pays ${ksh(T.total)} by M-Pesa. Add your M-Pesa number in Settings.`;
   const qs=[T.total,Math.ceil(T.total/50)*50,Math.ceil(T.total/100)*100,Math.ceil(T.total/500)*500,Math.ceil(T.total/1000)*1000];
@@ -768,7 +783,7 @@ $('spCash').oninput=()=>{$('spCash').dataset.auto=$('spCash').value===''?'1':'';
 $('mCash').onclick=()=>setMethod('Cash');$('mMp').onclick=()=>setMethod('M-Pesa');$('mCr').onclick=()=>setMethod('Credit');
 $('payCancel').onclick=()=>$('payM').classList.remove('on');
 const moveStock=(o,sign)=>o.items.forEach(l=>{const p=prod(l.id);if(p&&tracked(p))p.stock=r3(p.stock+sign*l.qty)});
-$('payDone').onclick=()=>{
+$('payDone').onclick=()=>{if(!licOk())return;
   const T=sums(S.cart,S.disc,S.tax);let cr=null;if(method=='Credit'){cr=crCustomer();if(!cr)return}
   const o={no:S.next++,time:Date.now(),items:S.cart.map(l=>({...l})),sub:T.sub,disc:T.d,discPct:S.disc,tax:T.t,taxPct:S.tax,total:T.total,method,status:'Paid',cashier:S.cashier,mode:S.mode,br:S.branch||''};o.id=(S.branch||'x')+'-'+o.no+'-'+o.time;
   if(method!='Credit'){const c=$('custName').value.trim(),ph=$('custPh').value.trim();if(c)o.customer=c;if(ph)o.custPhone=ph}
@@ -1441,7 +1456,7 @@ setInterval(()=>{if(fbOn()&&S.branch)syncNow()},60000);addEventListener('online'
 /* ---------- branch data clean-up, backup restore, per-branch prices ---------- */
 const HOME_BR='';
 function restoreKeep(d){const src=d.branch||'';SYNC_COLLS.forEach(c=>(d[c]||[]).forEach(r=>{if(!r.br&&src)r.br=src}));
-  Object.assign(d,{branch:S.branch||'',fbAuth:S.fbAuth||null,fbProj:S.fbProj||d.fbProj,fbKey:S.fbKey||d.fbKey,fbEmail:S.fbEmail||d.fbEmail,syncH:{},syncDel:[],dedupV1:S.dedupV1||0,priceSetT:S.priceSetT||0});return d}
+  Object.assign(d,{setup:1,trial0:Math.min(S.trial0||Date.now(),d.trial0||Date.now()),licIat:Math.max(S.licIat||0,d.licIat||0),licSeen:S.licSeen||0,branch:S.branch||'',fbAuth:S.fbAuth||null,fbProj:S.fbProj||d.fbProj,fbKey:S.fbKey||d.fbKey,fbEmail:S.fbEmail||d.fbEmail,syncH:{},syncDel:[],dedupV1:S.dedupV1||0,priceSetT:S.priceSetT||0});return d}
 async function fsQueryBr(c,br,tok){const r=await fetch(fsBase()+':runQuery',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({structuredQuery:{from:[{collectionId:c}],where:{fieldFilter:{field:{fieldPath:'br'},op:'EQUAL',value:{stringValue:br}}}}})});
   const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||(j[0]&&j[0].error&&j[0].error.message)||'query failed');
   return (Array.isArray(j)?j:[]).filter(x=>x.document).map(x=>{try{return JSON.parse(x.document.fields.j.stringValue)}catch(e){return {}}})}
@@ -1531,8 +1546,48 @@ $('suGo').onclick=async()=>{const v=id=>$(id).value.trim(),bad=(m,id)=>{$('suErr
   if(!/^\d{4,6}$/.test(v('suPin')))return bad('The PIN must be 4 to 6 numbers.','suPin');
   if(v('suPin')!==v('suPin2'))return bad('The two PINs are not the same.','suPin2');
   Object.assign(S,{name:v('suName'),loc:v('suLoc'),phone:v('suPhone'),till:v('suTill'),setup:1});S.pins=S.pins||{};S.pins[S.staff[0]]=await hashPin(v('suPin'));
-  $('suPin').value=$('suPin2').value='';logA('Shop set up',S.name);save();$('suM').classList.remove('on');renderHead();renderSet();applyAccess();show('menu');toast('Now type your prices')};
+  $('suPin').value=$('suPin2').value='';S.trial0=Date.now();licLoad();logA('Shop set up',S.name);save();$('suM').classList.remove('on');renderHead();renderSet();applyAccess();show('menu');toast('Now type your prices')};
 if(!S.setup)$('suM').classList.add('on');
+
+/* ---------- activation (monthly codes) ----------
+   A code is BP1.<issued seconds, base36>.<end date yyyymmdd>.<signature>. The signature covers this device's number,
+   so a code works on one device only. This app holds the public key: it can check codes but not make them. */
+var LIC={ready:false,until:0,trial:false,err:''};
+const LIC_PUB='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEp4O5OOC0kmkt0P0xve61r4qISo/j1HWKsJNlffathiNUuKe168IANvYSVzMYKXsBp5Rx/JYozd3zNjaIBjY7Cg==',LIC_DAYS=14,DAYMS=864e5;
+function licStore(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){}return ''}
+function licDevice(){let d=licStore('butcherypos-device');if(!/^[A-Z2-9]{8}$/.test(d)){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));d=[...r].map(x=>A[x%32]).join('');licStore('butcherypos-device',d)}return d}
+const licShow=d=>d.slice(0,4)+'-'+d.slice(4);
+const b64u=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+/* the latest time this till has seen, so turning the clock back does not add days */
+function licNow(){const n=Date.now(),m=S.licSeen||0;if(n>m){S.licSeen=n;return n}return m-n>DAYMS?m:n}
+async function licCheck(code){const m=/BP1\.([0-9a-z]{4,9})\.(\d{8})\.([A-Za-z0-9+\/]{86})/.exec((code||'').replace(/\s+/g,''));if(!m)return {err:'That is not an activation code. Copy the whole code and try again.'};
+  if(!(window.crypto&&crypto.subtle))return {err:'This browser cannot check the code. Open the till in Chrome or Edge.'};
+  const key=await crypto.subtle.importKey('spki',Uint8Array.from(atob(LIC_PUB),c=>c.charCodeAt(0)),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64u(m[3]),new TextEncoder().encode('butcherypos|'+licDevice()+'|'+m[1]+'|'+m[2]));
+  if(!ok)return {err:'This code is not for this device. Send the device number below and ask for a new code.'};
+  const e=m[2];return {code:m[0],iat:parseInt(m[1],36),until:new Date(+e.slice(0,4),+e.slice(4,6)-1,+e.slice(6,8),23,59,59).getTime()}}
+async function licLoad(){LIC.trial=false;LIC.until=0;const c=licStore('butcherypos-code');if(c){try{const r=await licCheck(c);if(!r.err)LIC.until=r.until}catch(e){LIC.err=String(e.message||e)}}
+  const t=S.setup?(S.trial0||(S.trial0=Date.now()))+LIC_DAYS*DAYMS:Date.now()+LIC_DAYS*DAYMS;if(t>LIC.until){LIC.trial=true;LIC.until=t}
+  LIC.ready=true;licDraw()}
+const licLeft=()=>Math.ceil((LIC.until-licNow())/DAYMS);
+function licOk(){if(!LIC.ready||!S.setup||licNow()<=LIC.until)return true;licOpen();return false}
+function licLine(){const n=licLeft(),d=new Date(LIC.until).toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'});
+  if(n<=0)return (LIC.trial?'The free trial ended on ':'Activation ended on ')+d+'. New sales are stopped. Old sales, reports and backup still work.';
+  return (LIC.trial?'Free trial until ':'Active until ')+d+' ('+n+' day'+(n==1?'':'s')+' left).'}
+function licDraw(){if(!LIC.ready)return;const n=licLeft(),b=$('licBar');b.style.display=S.setup&&n<=7?'':'none';b.textContent=n<=0?'Till not active: new sales are stopped. Tap here to activate.':(LIC.trial?'Free trial':'Activation')+' ends in '+n+' day'+(n==1?'':'s')+'. Tap here to activate.';
+  $('licInfo').textContent=$('licP').textContent=licLine();$('licDev').textContent=$('licDev2').textContent=licShow(licDevice())}
+function licOpen(){licDraw();$('licIn').value='';$('licErr').textContent='';$('licM').classList.add('on')}
+$('licBar').onclick=$('licBtn').onclick=licOpen;
+$('licNo').onclick=()=>$('licM').classList.remove('on');
+$('licAsk').onclick=()=>{$('licAsk').href=wa('Butchery POS activation\nButchery: '+(S.name||'')+'\nDevice number: '+licShow(licDevice())+'\n'+licLine())};
+$('licCopy').onclick=()=>copy(licShow(licDevice()),'Device number copied');
+$('licGo').onclick=async()=>{let r;try{r=await licCheck($('licIn').value)}catch(e){r={err:'The code could not be checked: '+(e.message||e)}}
+  if(r.err){$('licErr').textContent=r.err;return}
+  /* a newly issued code also repairs a till whose clock was once set too far ahead */
+  if(r.iat>(S.licIat||0)){S.licIat=r.iat;S.licSeen=Date.now()}
+  if(r.until<licNow()){$('licErr').textContent='This code has already ended. Ask for a new one.';return}
+  licStore('butcherypos-code',r.code);await licLoad();logA('Till activated','until '+new Date(LIC.until).toLocaleDateString('en-KE'));save();$('licM').classList.remove('on');toast(licLine())};
+licLoad();setInterval(()=>{licNow();licDraw()},6e4);
 }
 </script>
 <script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}</script>
